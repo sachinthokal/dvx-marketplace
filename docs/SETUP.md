@@ -6,7 +6,7 @@ Maintainer guide for running **DevOpsVaultX Marketplace** locally, building prod
 
 ```text
 devopsvaultx-marketplace/
-├── .github/workflows/ci-cd.yml       # Validate -> Security Scan -> Deploy -> Summary
+├── .github/workflows/release-pipeline.yml # Validate -> Security Scan -> Deploy -> Release -> Summary
 ├── assets/
 │   ├── app.js                        # Dynamic catalog, search, filtering, and contact popup
 │   └── styles.css                    # Storefront styles
@@ -48,7 +48,7 @@ node --check assets/app.js && python3 app.py -v build
    git commit -m "Update marketplace"
    git push origin main
    ```
-2. Trigger `.github/workflows/ci-cd.yml` using a `v*` tag (or run **workflow_dispatch** from GitHub Actions):
+2. Trigger `.github/workflows/release-pipeline.yml` using a `v*` tag (or run **workflow_dispatch** from GitHub Actions):
    ```bash
    git tag v1.0.1
    git push origin v1.0.1

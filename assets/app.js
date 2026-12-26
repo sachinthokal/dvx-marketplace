@@ -415,18 +415,11 @@
 
   async function copyTextToClipboard(text, btn) {
     try {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(text);
-      } else {
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        document.body.removeChild(ta);
+      if (!navigator.clipboard || !navigator.clipboard.writeText) {
+        logger.warn('Clipboard API unavailable in this context');
+        return;
       }
+      await navigator.clipboard.writeText(text);
       if (btn) {
         const prev = btn.textContent;
         btn.textContent = 'Copied!';
