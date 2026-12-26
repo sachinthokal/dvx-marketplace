@@ -21,10 +21,12 @@
   "products": [
     {
       "id": "dvx-retail-pos",
+      "slug": "retail-management-system",
       "title": "DVX Retail POS",
       "category": "Business & Retail",
       "badge": "Popular",
       "createdAt": "2026-12-25",
+      "releaseManifest": "https://marketplace.devopsvaultx.com/releases/retail-management-system.json",
       "description": "Offline-first desktop billing, inventory, barcode, Udhar, staff & financial management suite built for clothing and retail stores with device-locked licensing.",
       "price": "₹2,500+",
       "billing": "Plan-based",

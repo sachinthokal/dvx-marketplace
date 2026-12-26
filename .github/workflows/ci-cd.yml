@@ -28,7 +28,7 @@ jobs:
         run: |
           node --check assets/app.js
           python3 app.py build
-          test -f dist/index.html && test -f dist/CNAME && test -f dist/data/products.json && test -f dist/assets/app.js
+          test -f dist/index.html && test -f dist/CNAME && test -f dist/data/products.json && test -f dist/assets/app.js && test -f dist/releases/retail-management-system.json
 
   security-scan:
     name: "2. Security Scan (Gitleaks & Trivy)"

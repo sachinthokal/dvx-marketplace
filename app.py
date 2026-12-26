@@ -24,7 +24,7 @@ from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parent
 DIST_DIR = ROOT_DIR / "dist"
-STATIC_ITEMS = ("index.html", "CNAME", "assets", "data")
+STATIC_ITEMS = ("index.html", "CNAME", "assets", "data", "releases")
 
 log = logging.getLogger("dvx-marketplace")
 
@@ -71,6 +71,17 @@ def validate_site() -> None:
     if "assets/app.js" not in html_content:
         raise ValueError("index.html must reference assets/app.js")
     log.debug("Verified index.html structure and assets/app.js reference")
+
+    releases_dir = ROOT_DIR / "releases"
+    if releases_dir.is_dir():
+        for manifest_file in sorted(releases_dir.glob("*.json")):
+            manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
+            for key in ("version", "releaseNotes", "releaseUrl"):
+                if not manifest.get(key):
+                    raise ValueError(f"{manifest_file.name} missing required key: {key}")
+            if manifest.get("downloadUrl"):
+                raise ValueError(f"{manifest_file.name} must not expose a binary downloadUrl")
+            log.debug("Verified release manifest: %s", manifest_file.name)
 
 
 def build_dist() -> Path:
