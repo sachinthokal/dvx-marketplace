@@ -3,7 +3,7 @@
 
   const NEW_BADGE_DAYS = 15;
   const MS_PER_DAY = 24 * 60 * 60 * 1000;
-  const PAGE_SIZE = 8;
+  const PAGE_SIZE = 9;
 
   const IS_DEBUG =
     window.location.hostname === 'localhost' ||
@@ -97,7 +97,19 @@
     errorMessage: document.getElementById('error-message'),
     resetFiltersBtn: document.getElementById('reset-filters-btn'),
     retryBtn: document.getElementById('retry-btn'),
-    footerYear: document.getElementById('footer-year')
+    footerYear: document.getElementById('footer-year'),
+    catalogCount: document.getElementById('catalog-count'),
+    resultsCount: document.getElementById('results-count'),
+    contactPopupModal: document.getElementById('contact-popup-modal'),
+    contactPopupCloseBtn: document.getElementById('contact-popup-close-btn'),
+    contactPopupTitle: document.getElementById('contact-popup-title'),
+    contactPopupSubtitle: document.getElementById('contact-popup-subtitle'),
+    contactWaValue: document.getElementById('contact-wa-value'),
+    contactWaOpen: document.getElementById('contact-wa-open'),
+    contactEmailValue: document.getElementById('contact-email-value'),
+    contactEmailOpen: document.getElementById('contact-email-open'),
+    contactInstaValue: document.getElementById('contact-insta-value'),
+    contactInstaOpen: document.getElementById('contact-insta-open')
   };
 
   if (dom.footerYear) {
@@ -131,8 +143,9 @@
 
   function applyConfig(config) {
     state.config = { ...DEFAULT_CONFIG, ...(config || {}) };
-    document.title = state.config.brandName;
-    if (dom.brandName) dom.brandName.textContent = state.config.brandName;
+    const upperBrand = String(state.config.brandName || DEFAULT_CONFIG.brandName).toUpperCase();
+    document.title = upperBrand;
+    if (dom.brandName) dom.brandName.textContent = upperBrand;
     if (dom.brandTagline) dom.brandTagline.textContent = state.config.tagline;
 
     const email = state.config.email || DEFAULT_CONFIG.email;
@@ -284,7 +297,7 @@
       const infoBtn = document.createElement('button');
       infoBtn.type = 'button';
       infoBtn.className = 'info-btn';
-      infoBtn.textContent = 'i';
+      infoBtn.textContent = `Plans (${product.plans.length})`;
       infoBtn.setAttribute('aria-label', `View plans and pricing for ${product.title}`);
       infoBtn.title = 'View Plans & Pricing';
       infoBtn.addEventListener('click', (event) => {
@@ -296,8 +309,8 @@
 
     top.appendChild(priceBox);
 
-    // Compact Feature Checklist (up to 2 single-line items so 5x2 = 10 cards fit cleanly)
-    const features = Array.isArray(product.features) ? product.features.slice(0, 2) : [];
+    // Feature Checklist (up to 3 items per card)
+    const features = Array.isArray(product.features) ? product.features.slice(0, 3) : [];
     if (features.length > 0) {
       const ul = document.createElement('ul');
       ul.className = 'feature-list';
@@ -324,7 +337,7 @@
     checkoutBtn.className = 'btn-email-cta';
     checkoutBtn.appendChild(createCheckoutIcon());
     const btnText = document.createElement('span');
-    btnText.textContent = 'CHECKOUT';
+    btnText.textContent = 'Buy / Enquire';
     checkoutBtn.appendChild(btnText);
 
     actions.appendChild(checkoutBtn);
@@ -337,8 +350,100 @@
     return card;
   }
 
+  let activeModalProduct = null;
+
+  function formatPhoneDisplay(raw) {
+    const digits = String(raw || '').replace(/[^\d]/g, '');
+    if (digits.length === 12 && digits.startsWith('91')) {
+      return `+91 ${digits.slice(2, 7)} ${digits.slice(7)}`;
+    }
+    return raw ? String(raw) : '+91 88041 71399';
+  }
+
+  function extractInstaHandle(url) {
+    const match = String(url || '').match(/instagram\.com\/([^/?#]+)/i);
+    return match ? `@${match[1]}` : '@devopsvaultx';
+  }
+
+  function openContactPopup(channel, product) {
+    if (!dom.contactPopupModal) return;
+    const targetProduct = product || activeModalProduct;
+    const waNumber = state.config.whatsappNumber || DEFAULT_CONFIG.whatsappNumber;
+    const email = state.config.email || DEFAULT_CONFIG.email;
+    const instaUrl = state.config.instagramUrl || DEFAULT_CONFIG.instagramUrl;
+
+    if (dom.contactWaValue) dom.contactWaValue.textContent = formatPhoneDisplay(waNumber);
+    if (dom.contactWaOpen) {
+      dom.contactWaOpen.href = targetProduct
+        ? buildWhatsAppUrl(targetProduct)
+        : `https://wa.me/${String(waNumber).replace(/[^\d]/g, '')}`;
+    }
+
+    if (dom.contactEmailValue) dom.contactEmailValue.textContent = email;
+    if (dom.contactEmailOpen) {
+      dom.contactEmailOpen.href = targetProduct
+        ? buildEmailUrl(targetProduct)
+        : buildGmailUrl(
+            email,
+            FIXED_EMAIL_SUBJECT,
+            `Hello ${state.config.brandName},\n\nI would like to inquire about a product, website, PDF/notes, or DevOps support.\n\nThanks,`
+          );
+    }
+
+    if (dom.contactInstaValue) dom.contactInstaValue.textContent = extractInstaHandle(instaUrl);
+    if (dom.contactInstaOpen) dom.contactInstaOpen.href = instaUrl;
+
+    if (dom.contactPopupTitle) {
+      dom.contactPopupTitle.textContent = targetProduct
+        ? `Contact for ${targetProduct.title}`
+        : `Contact ${state.config.brandName}`;
+    }
+
+    const rows = dom.contactPopupModal.querySelectorAll('.contact-row');
+    const normalizedChannel = channel === 'call' ? 'whatsapp' : channel;
+    rows.forEach((row) => {
+      row.classList.toggle('is-highlighted', row.dataset.channel === normalizedChannel);
+    });
+
+    dom.contactPopupModal.classList.remove('hidden');
+  }
+
+  function closeContactPopup() {
+    if (!dom.contactPopupModal) return;
+    dom.contactPopupModal.classList.add('hidden');
+  }
+
+  async function copyTextToClipboard(text, btn) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      if (btn) {
+        const prev = btn.textContent;
+        btn.textContent = 'Copied!';
+        btn.classList.add('is-copied');
+        setTimeout(() => {
+          btn.textContent = prev;
+          btn.classList.remove('is-copied');
+        }, 1600);
+      }
+    } catch (err) {
+      logger.warn('Copy failed:', err);
+    }
+  }
+
   function openProductModal(product) {
     if (!dom.productModal || !dom.modalFlipCard) return;
+    activeModalProduct = product;
     logger.debug('Opened checkout modal for:', product.id, product.price, product.billing);
 
     if (dom.modalFrontCategory) dom.modalFrontCategory.textContent = product.category || 'Product';
@@ -394,6 +499,7 @@
 
   function closeProductModal() {
     if (!dom.productModal || !dom.modalFlipCard) return;
+    activeModalProduct = null;
     dom.modalFlipCard.classList.remove('is-flipped');
     setTimeout(() => {
       dom.productModal.classList.add('hidden');
@@ -404,7 +510,7 @@
     if (!dom.plansModal || !dom.plansGrid) return;
     logger.debug('Opened plans modal for:', product.id, 'plans:', (product.plans || []).length);
     if (dom.plansModalTitle) {
-      dom.plansModalTitle.textContent = `${product.title} — License Plans & Pricing`;
+      dom.plansModalTitle.textContent = `${product.title} — Plans & Pricing`;
     }
 
     dom.plansGrid.innerHTML = '';
@@ -443,7 +549,7 @@
       const chooseBtn = document.createElement('button');
       chooseBtn.type = 'button';
       chooseBtn.className = 'plan-choose-btn';
-      chooseBtn.textContent = 'SELECT THIS PLAN';
+      chooseBtn.textContent = 'Choose Plan';
       chooseBtn.addEventListener('click', () => {
         closePlansModal();
         openProductModal({
@@ -494,6 +600,11 @@
 
     dom.productGrid.innerHTML = '';
     dom.errorState.classList.add('hidden');
+
+    if (dom.resultsCount) {
+      const label = filtered.length === 1 ? '1 item' : `${filtered.length} items`;
+      dom.resultsCount.textContent = label;
+    }
 
     if (filtered.length === 0) {
       dom.emptyState.classList.remove('hidden');
@@ -555,6 +666,9 @@
           ? data.categories
           : [...DEFAULT_CATEGORIES];
       state.products = data.products;
+      if (dom.catalogCount) {
+        dom.catalogCount.textContent = String(state.products.length);
+      }
       logger.info(`Catalog loaded (${state.products.length} product(s), ${state.categories.length} categories)`);
 
       renderCategoryPills();
@@ -631,8 +745,85 @@
     });
   }
 
+  if (dom.modalWhatsappBtn) {
+    dom.modalWhatsappBtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      openContactPopup('whatsapp', activeModalProduct);
+    });
+  }
+
+  if (dom.modalCallBtn) {
+    dom.modalCallBtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      openContactPopup('call', activeModalProduct);
+    });
+  }
+
+  if (dom.modalEmailBtn) {
+    dom.modalEmailBtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      openContactPopup('email', activeModalProduct);
+    });
+  }
+
+  if (dom.modalInstaBtn) {
+    dom.modalInstaBtn.addEventListener('click', (event) => {
+      event.preventDefault();
+      openContactPopup('instagram', activeModalProduct);
+    });
+  }
+
+  if (dom.headerEmail) {
+    dom.headerEmail.addEventListener('click', (event) => {
+      event.preventDefault();
+      openContactPopup('email', null);
+    });
+  }
+
+  document.querySelectorAll('.js-open-contact').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      openContactPopup(btn.dataset.contactChannel || 'whatsapp', null);
+    });
+  });
+
+  if (dom.contactPopupCloseBtn) {
+    dom.contactPopupCloseBtn.addEventListener('click', closeContactPopup);
+  }
+
+  if (dom.contactPopupModal) {
+    dom.contactPopupModal.addEventListener('click', (event) => {
+      if (event.target === dom.contactPopupModal) {
+        closeContactPopup();
+      }
+    });
+
+    dom.contactPopupModal.querySelectorAll('.copy-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const targetId = btn.dataset.copyTarget;
+        const targetEl = targetId ? document.getElementById(targetId) : null;
+        if (targetEl) {
+          copyTextToClipboard(targetEl.textContent.trim(), btn);
+        }
+      });
+    });
+  }
+
   document.addEventListener('keydown', (event) => {
+    if (
+      event.key === '/' &&
+      dom.searchInput &&
+      document.activeElement !== dom.searchInput &&
+      !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName || '')
+    ) {
+      event.preventDefault();
+      dom.searchInput.focus();
+      return;
+    }
     if (event.key === 'Escape') {
+      if (dom.contactPopupModal && !dom.contactPopupModal.classList.contains('hidden')) {
+        closeContactPopup();
+        return;
+      }
       if (dom.plansModal && !dom.plansModal.classList.contains('hidden')) {
         closePlansModal();
       }
